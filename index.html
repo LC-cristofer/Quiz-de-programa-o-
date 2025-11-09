@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz Relâmpago — Login + Ranking + Gabarito (100 questões)</title>
+  <style>
+    :root { font-family: system-ui, Segoe UI, Roboto, Helvetica, Arial; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: radial-gradient(circle at 20% 20%, #1f2937, #0f172a); color: #e5e7eb;
+    }
+    .card {
+      width: min(980px, 95vw); background: #111827; border: 1px solid #374151;
+      border-radius: 18px; padding: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    h1 { margin: 0 0 10px; font-size: 1.35rem; color: #93c5fd; letter-spacing: .3px; }
+    .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+    .muted { color:#94a3b8; font-size:.92rem; }
+    .hidden { display:none; }
+    .btn {
+      background:#2563eb; color:#fff; border:none; padding:10px 14px; border-radius:10px;
+      cursor:pointer; font-weight:600; letter-spacing:.2px; transition:filter .15s ease, transform .05s ease;
+    }
+    .btn.secondary { background:#475569; }
+    .btn.ghost { background:#0b1220; border:1px solid #334155; color:#e5e7eb; }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+    .btn:hover:not(:disabled) { filter:brightness(1.1); }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    input[type="text"] {
+      background:#0b1220; border:1px solid #334155; color:#e5e7eb;
+      padding:10px 12px; border-radius:10px; outline:none; min-width: 220px;
+    }
+
+    /* Top bar */
+    .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:12px; }
+    .profile { display:flex; align-items:center; gap:10px; }
+    .avatar { width:34px; height:34px; border-radius:50%; background:#0b1220; border:1px solid #334155; display:grid; place-items:center; font-weight:700; color:#93c5fd; }
+    .tag { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.78rem; border:1px solid #334155; background:#0b1220; color:#cbd5e1; }
+
+    .progress { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; margin: 8px 0 18px; border:1px solid #334155; }
+    .bar { height: 100%; width: 0%; background: linear-gradient(90deg,#22d3ee,#60a5fa); transition: width .35s ease; }
+
+    .question { font-size: 1.05rem; margin: 6px 0 14px; color: #e2e8f0; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
+    button.option {
+      text-align: left; background: #0b1220; border: 1px solid #334155; color: #e5e7eb;
+      padding: 12px 12px; border-radius: 12px; cursor: pointer;
+      transition: transform .05s ease, background .2s ease, border-color .2s ease;
+    }
+    button.option:hover { background: #111a2c; }
+    button.option:active { transform: scale(.99); }
+    button.option.correct { border-color: #10b981; background: #063a32; }
+    button.option.wrong   { border-color: #ef4444; background: #3b0a0a; }
+    .feedback { min-height: 56px; margin: 10px 0 2px; font-size: .96rem; line-height: 1.35rem; }
+
+    /* Views */
+    .view { margin-top: 6px; }
+    .split { display:grid; grid-template-columns: 1fr; gap:12px; }
+    @media (min-width: 900px) { .split { grid-template-columns: 2fr 1fr; } }
+
+    /* Leaderboard */
+    .board { background:#0b1220; border:1px solid #334155; border-radius:12px; padding:12px; }
+    .board h3 { margin:0 0 10px; font-size:1rem; color:#a7f3d0; }
+    .board table { width:100%; border-collapse: collapse; }
+    .board th, .board td { font-size:.92rem; padding:6px 8px; border-bottom:1px dotted #2a3243; text-align:left; }
+    .board tr:last-child td { border-bottom:none; }
+
+    /* Gabarito */
+    .answers { margin-top:16px; border-top:1px solid #334155; padding-top:12px; }
+    .answer-item { padding:10px 0; border-bottom:1px dashed #2a3243; }
+    .qtitle { font-weight:700; color:#e2e8f0; margin-bottom:4px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.8rem; }
+    .good { background:#063a32; border:1px solid #10b981; color:#d1fae5; }
+    .bad  { background:#3b0a0a; border:1px solid #ef4444; color:#fee2e2; }
+    .info { background:#0b1220; border:1px solid #334155; color:#cbd5e1; }
+    .exp { margin-top:6px; color:#cbd5e1; line-height:1.35rem; }
+    .exp strong { color:#a7f3d0; }
+
+    /* Login */
+    .login-box { display:grid; gap:10px; justify-items:start; margin:12px 0; }
+    .hint { font-size:.85rem; color:#a3a3a3; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="topbar">
+      <h1>Quiz Relâmpago</h1>
+      <div class="profile hidden" id="profileBox">
+        <div class="avatar" id="avatar">?</div>
+        <div>
+          <div id="playerName">Jogador</div>
+          <div class="row">
+            <span class="tag" id="bestScore">Melhor: 0</span>
+            <button class="btn ghost" id="logoutBtn">Sair</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGIN VIEW -->
+    <div id="loginView" class="view">
+      <p class="muted">Entre com um nome pra salvar sua pontuação e entrar no ranking.</p>
+      <div class="login-box">
+        <input type="text" id="nameInput" placeholder="Seu nome (ex.: Lucas)" maxlength="30" />
+        <div class="row">
+          <button class="btn" id="loginBtn">Entrar</button>
+          <button class="btn secondary" id="guestBtn">Jogar como convidado</button>
+        </div>
+        <div class="hint">Dica: você pode trocar de usuário depois. Tudo fica salvo no seu navegador.</div>
+      </div>
+    </div>
+
+    <!-- PLAY VIEW + RANK SIDE -->
+    <div id="playShell" class="view hidden">
+      <div class="split">
+        <!-- left: jogo -->
+        <div>
+          <div class="row muted" style="justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <span id="qIndex">Pergunta 1</span>
+              <span>•</span>
+              <span id="score">Pontos: 0</span>
+              <span>•</span>
+              <span id="seen">Já jogadas: 0</span>
+            </div>
+            <div><span class="tag" id="roundSize">Rodada: 10</span></div>
+          </div>
+
+          <div class="progress"><div class="bar" id="bar"></div></div>
+
+          <div id="playView">
+            <div class="question" id="question">Carregando…</div>
+            <div class="grid" id="options"></div>
+            <div class="feedback" id="feedback"></div>
+
+            <div class="row" style="justify-content: space-between; margin-top: 10px;">
+              <span class="muted" id="tip">Escolha uma alternativa.</span>
+              <div class="row">
+                <button class="btn ghost" id="skip">Pular</button>
+                <button class="btn" id="next" disabled>Próxima</button>
+                <button class="btn hidden" id="restart">Reiniciar</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="resultsView" class="hidden">
+            <div class="score-big" id="finalScore"></div>
+            <p class="muted" id="roundNote"></p>
+            <div class="row" style="gap:8px; margin:10px 0 6px;">
+              <button class="btn" id="backToPlay">Nova rodada</button>
+              <button class="btn secondary" id="toggleGabarito">Mostrar/ocultar gabarito</button>
+              <button class="btn ghost" id="downloadCSV">Baixar gabarito (.csv)</button>
+            </div>
+            <div id="gabarito" class="answers hidden"></div>
+          </div>
+        </div>
+
+        <!-- right: ranking -->
+        <div class="board">
+          <h3>Ranking — Top 10</h3>
+          <table id="rankTable">
+            <thead><tr><th>#</th><th>Jogador</th><th>Pontos</th><th>Data</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============== CONFIG ==============
+    const GAME_SIZE = 10;
+    const STORAGE_USED = "quiz_used_ids_v1";     // por banco (não repetir)
+    const STORAGE_PLAYER = "quiz_player_v1";     // jogador atual
+    const STORAGE_SCORES = "quiz_scores_v1";     // ranking global
+    const STORAGE_BEST_PREFIX = "quiz_best_";    // melhor por jogador
+
+    // ============== QUESTÕES (100) ==============
+    const QUESTIONS = [
+      {id:1, question:"O que o operador !== faz em JavaScript?", options:["Compara iguais (valor e tipo)","Compara diferentes (valor ou tipo)","Transforma número em texto","Declara constante"], answer:1, explanation:"!== é 'diferente estrito': retorna true se o valor ou o tipo forem diferentes. Isso evita que '5' (string) seja considerado igual a 5 (number)."},
+      {id:2, question:"Gera inteiro de 1 a 6:", options:["Math.random()+6","parseInt(Math.random()*6)+1","Math.floor(Math.random())*6+1","Math.ceil(Math.random()*6)"], answer:1, explanation:"Math.random() gera [0,1). Multiplicando por 6 vira [0,6). Somando 1 vira [1,7). O parseInt trunca a parte decimal, resultando em inteiros de 1 a 6."},
+      {id:3, question:"Diferença while e do...while?", options:["Nenhuma","while roda 1x garantido","do...while roda 1x garantido","Ambos infinitos"], answer:2, explanation:"No do...while o bloco executa antes da verificação, garantindo ao menos 1 execução. O while verifica primeiro."},
+      {id:4, question:"typeof 5 retorna:", options:["\"int\"","\"number\"","\"numeric\"","\"float\""], answer:1, explanation:"JavaScript tem um único tipo numérico: 'number'. Inteiros e decimais caem na mesma categoria."},
+      {id:5, question:"Arredonda para baixo:", options:["Math.ceil","Math.floor","Math.round","Math.trunc"], answer:1, explanation:"Math.floor(x) devolve o maior inteiro menor ou igual a x. Ex: floor(3.9) = 3."},
+      {id:6, question:"'5' === 5 é:", options:["true","false","undefined","TypeError"], answer:1, explanation:"=== compara valor e tipo. '5' é string, 5 é number. Tipos diferentes ⇒ false."},
+      {id:7, question:"Remove decimais sem arredondar:", options:["round","floor","trunc","parseFloat"], answer:2, explanation:"Math.trunc(3.9) → 3. Ele simplesmente corta a parte decimal."},
+      {id:8, question:"NaN significa:", options:["Not a Null","Not a Number","New and Null","Number as Null"], answer:1, explanation:"NaN é 'Not a Number' e aparece quando uma conversão/operação numérica falha."},
+      {id:9, question:"Igualdade mais segura:", options:["==","===","!=","!=="], answer:1, explanation:"=== não faz coerção de tipo. Evita bugs em comparações entre string/number/boolean."},
+      {id:10, question:"Transforma número em string:", options:["toString()","parseInt()","Number()","JSON.parse()"], answer:0, explanation:"42..toString() ou String(42) viram '42'. parseInt faz o oposto."},
+
+      {id:11, question:"Declara variável reatribuível:", options:["const","let","var fixa","static"], answer:1, explanation:"'let' permite reatribuição e tem escopo de bloco; 'const' não permite reatribuição do identificador."},
+      {id:12, question:"Declara constante:", options:["const","let","var","static"], answer:0, explanation:"'const' impede reatribuição do identificador. Objetos ainda podem ter propriedades alteradas (imutável superficial)."},
+      {id:13, question:"Array.length em [1,2,3] é:", options:["2","3","4","indefinido"], answer:1, explanation:"São três elementos; length retorna 3."},
+      {id:14, question:"[1,2].push(3) retorna:", options:["[1,2]","[1,2,3]","3","undefined"], answer:2, explanation:"push retorna o novo length do array, que será 3. O array vira [1,2,3]."},
+      {id:15, question:"Remover último elemento:", options:["shift","pop","unshift","slice"], answer:1, explanation:"pop remove no final e retorna o elemento removido."},
+      {id:16, question:"Adiciona ao início:", options:["push","pop","unshift","slice"], answer:2, explanation:"unshift insere no começo e retorna o novo length."},
+      {id:17, question:"Copia parte sem alterar original:", options:["splice","slice","pop","fill"], answer:1, explanation:"slice cria uma cópia de uma fatia. splice altera o array original."},
+      {id:18, question:"JSON → objeto:", options:["JSON.parse","JSON.stringify","Object.assign","toJSON"], answer:0, explanation:"JSON.parse converte string JSON em objeto JS."},
+      {id:19, question:"Objeto → JSON string:", options:["parse","stringify","encodeURI","serialize"], answer:1, explanation:"JSON.stringify serializa objeto para string JSON."},
+      {id:20, question:"Diferente estrito:", options:["!=","!==","<>","=/="], answer:1, explanation:"!== compara diferença sem coerção de tipo."},
+
+      {id:21, question:"'use strict' faz:", options:["Nada","Ativa modo estrito","Desativa console","Bloqueia alert"], answer:1, explanation:"Modo estrito muda regras e joga mais erros, evitando armadilhas."},
+      {id:22, question:"Template string usa:", options:["''","\"\"","`` (crase)","()"], answer:2, explanation:"Crases permitem interpolação: `Olá, ${nome}`."},
+      {id:23, question:"Null vs undefined:", options:["Iguais","Tipos diferentes","Mesma coisa","Ambos números"], answer:1, explanation:"Valores distintos e tipos distintos. Ambos sinalizam 'ausência', mas em contextos diferentes."},
+      {id:24, question:"isNaN('abc') é:", options:["true","false","erro","0"], answer:0, explanation:"'abc' não vira número; Number('abc') é NaN; isNaN(NaN) = true."},
+      {id:25, question:"Number(' 10 ')===", options:["10 (number)","'10'","NaN","0"], answer:0, explanation:"Converte para número 10, ignorando espaços."},
+      {id:26, question:"parseInt('10px'):", options:["10","NaN","'10'","0"], answer:0, explanation:"Lê parte numérica válida no início da string."},
+      {id:27, question:"parseFloat('3.14'):", options:["3","3.14","314","NaN"], answer:1, explanation:"Converte para número 3.14."},
+      {id:28, question:"Math.max(3,9,2):", options:["2","3","9","NaN"], answer:2, explanation:"Retorna o maior argumento."},
+      {id:29, question:"Math.min(3,-1,2):", options:["-1","0","1","2"], answer:0, explanation:"Retorna o menor argumento."},
+      {id:30, question:"Date.now() retorna:", options:["Data legível","ms desde 1970","segundos","timezone"], answer:1, explanation:"Timestamp em milissegundos desde 1970-01-01 (UTC)."},
+
+      {id:31, question:"querySelector seleciona:", options:["Vários","Um só (primeiro)","Somente IDs","Somente classes"], answer:1, explanation:"Retorna o primeiro elemento que casa com o seletor."},
+      {id:32, question:"querySelectorAll retorna:", options:["Array real","HTMLCollection","NodeList","String"], answer:2, explanation:"NodeList é iterável, mas não é um Array nativo."},
+      {id:33, question:"Adicionar click:", options:["el.onclick()","el.addEventListener('click', fn)","click(el)","on(el,'click')"], answer:1, explanation:"addEventListener permite vários handlers e opções (captura, once, etc.)."},
+      {id:34, question:"Prevenir reload em form:", options:["stop()","preventDefault()","return false sempre","break"], answer:1, explanation:"event.preventDefault() cancela o comportamento padrão."},
+      {id:35, question:"innerText vs textContent:", options:["Iguais","innerText respeita CSS/ocultos","textContent respeita CSS/ocultos","Nenhum existe"], answer:1, explanation:"innerText considera estilo/visibilidade; textContent não."},
+      {id:36, question:"innerHTML serve para:", options:["Texto puro","HTML como string","Eventos","CSS"], answer:1, explanation:"Define/pega HTML interno do elemento."},
+      {id:37, question:"Criar elemento DOM:", options:["document.newElement","document.createElement","new Element()","makeEl"], answer:1, explanation:"document.createElement('div')."},
+      {id:38, question:"Append filho:", options:["el.appendChild","el.addChild","el.push","dom.append"], answer:0, explanation:"appendChild insere um nó filho."},
+      {id:39, question:"Remover elemento:", options:["el.delete()","el.remove()","el.destroy()","dom.removeChild(el) apenas"], answer:1, explanation:"Modernamente el.remove()."},
+      {id:40, question:"Atributo data-* no JS:", options:["el.dataset","el.data","el.attr","el.meta"], answer:0, explanation:"dataset expõe data-attributes como propriedades."},
+
+      {id:41, question:"Flexbox eixo principal padrão:", options:["coluna","linha","grid","absoluto"], answer:1, explanation:"flex-direction padrão é row (linha)."},
+      {id:42, question:"Centralizar com flex ambos eixos:", options:["justify:center","align:center","justify-content:center; align-items:center","margin:auto"], answer:2, explanation:"Justify no eixo principal, align no cruzado."},
+      {id:43, question:"Grid colunas iguais:", options:["grid-cols:auto","grid-template-columns: repeat(n, 1fr)","columns: n","display:flex"], answer:1, explanation:"repeat(n,1fr) cria colunas iguais."},
+      {id:44, question:"Box-sizing recomendado:", options:["content-box","border-box","padding-box","auto"], answer:1, explanation:"border-box faz largura incluir padding/borda."},
+      {id:45, question:"Remover sublinhado link:", options:["text-decoration:none","no-underline","underline:0","decoration:0"], answer:0, explanation:"text-decoration: none;"},
+      {id:46, question:"Position fixa na viewport:", options:["relative","absolute","fixed","sticky"], answer:2, explanation:"fixed prende à janela, não ao fluxo."},
+      {id:47, question:"z-index funciona quando:", options:["Sempre","Com position não-static","Só em body","Apenas com flex"], answer:1, explanation:"Requer elemento posicionado (relative/absolute/fixed/sticky)."},
+      {id:48, question:"Media query básica:", options:["@media (max-width: 600px)","media<=600","@mq 600","@responsive 600"], answer:0, explanation:"Sintaxe padrão do CSS."},
+      {id:49, question:"Unidade responsiva de largura:", options:["px","cm","vw","pt"], answer:2, explanation:"vw é porcentagem da largura da viewport."},
+      {id:50, question:"Transição suave CSS:", options:["animate","transition","ease","smooth"], answer:1, explanation:"transition: propriedade duração timing."},
+
+      {id:51, question:"HTML semântico: cabeçalho:", options:["<head>","<header>","<top>","<nav>"], answer:1, explanation:"<header> representa cabeçalho de página/section."},
+      {id:52, question:"Lista não ordenada:", options:["<ol>","<ul>","<li>","<dl>"], answer:1, explanation:"<ul> com <li>."},
+      {id:53, question:"Campo de email:", options:["<input type='text'>","<input type='mail'>","<input type='email'>","<email>"], answer:2, explanation:"Validação básica + teclado adequado no mobile."},
+      {id:54, question:"label associa com input via:", options:["id/for","name","class","href"], answer:0, explanation:"for='idDoInput' vincula o label ao input."},
+      {id:55, question:"Imagem com texto alternativo:", options:["<img alt='...'>","<image text='...'>","<pic alt>","<img title>"], answer:0, explanation:"alt descreve a imagem para acessibilidade."},
+      {id:56, question:"Botão que envia form:", options:["<button>","<button type='submit'>","<a>","<send>"], answer:1, explanation:"type='submit' envia o formulário."},
+      {id:57, question:"Tag para navegação:", options:["<navigate>","<header>","<nav>","<aside>"], answer:2, explanation:"<nav> contém links de navegação."},
+      {id:58, question:"Tag principal da página:", options:["<main>","<body>","<section>","<article>"], answer:0, explanation:"<main> representa o conteúdo principal único."},
+      {id:59, question:"Tabela cabeçalho:", options:["<thead>","<tbody>","<tfoot>","<theadings>"], answer:0, explanation:"<thead> agrupa cabeçalhos da tabela."},
+      {id:60, question:"Campo obrigatório no HTML:", options:["required","must","need","validate"], answer:0, explanation:"Atributo booleano 'required'."},
+
+      {id:61, question:"Arrow function básica:", options:["function(){}","()=>{}","->{}","fn(){}"], answer:1, explanation:"Sintaxe concisa e this léxico."},
+      {id:62, question:"map em array faz:", options:["Filtra","Transforma cada item","Reduce","Ordena"], answer:1, explanation:"Retorna novo array com transformações."},
+      {id:63, question:"filter retorna:", options:["Um valor","Novo array com itens aprovados","Mesmo array","Objeto"], answer:1, explanation:"Mantém itens que passam no teste."},
+      {id:64, question:"reduce serve para:", options:["Somar/agregar","Ordenar","Clonar","Misturar"], answer:0, explanation:"Agrega em um único resultado (soma, objeto, etc.)."},
+      {id:65, question:"find retorna:", options:["Índice","Primeiro item que casa","Todos itens","Boolean"], answer:1, explanation:"Primeira ocorrência que cumpre a condição."},
+      {id:66, question:"some retorna true se:", options:["Todos passam","Nenhum passa","Algum passa","Metade"], answer:2, explanation:"Se pelo menos um item satisfaz a condição."},
+      {id:67, question:"every retorna true se:", options:["Algum passa","Todos passam","Nenhum passa","Metade"], answer:1, explanation:"Se todos os itens satisfazem a condição."},
+      {id:68, question:"includes verifica:", options:["Propriedades","Conteúdo em array/string","Tipos","Memória"], answer:1, explanation:"Se contém o valor buscado."},
+      {id:69, question:"spread ... em arrays:", options:["Concatena/espalha itens","Clona por referência","Remove valores","Soma"], answer:0, explanation:"Espalha elementos em outro array/objeto."},
+      {id:70, question:"destructuring em objetos:", options:["obj->arr","Extrai campos por nome","Renomeia classe","Muda tipo"], answer:1, explanation:"const {x} = obj pega a propriedade x."},
+
+      {id:71, question:"this em arrow function:", options:["Dinâmico","Léxico (herda)","Global fixo","Indefinido sempre"], answer:1, explanation:"Arrow herda o this do contexto externo."},
+      {id:72, question:"Estados de Promise:", options:["start/stop","pending/fulfilled/rejected","open/close","idle/running"], answer:1, explanation:"Estados padrão de Promises."},
+      {id:73, question:"async function retorna:", options:["Valor puro","Promise","Generator","Nada"], answer:1, explanation:"Sempre retorna uma Promise."},
+      {id:74, question:"await só pode em:", options:["Qualquer lugar","Função async","Top-level sempre","Construtor"], answer:1, explanation:"Dentro de funções marcadas como async (ou top-level em módulos modernos)."},
+      {id:75, question:"fetch retorna:", options:["Response (Promise)","String direta","JSON direto","XML obrigatório"], answer:0, explanation:"Promise de Response; use res.json()."},
+      {id:76, question:"try/catch captura:", options:["Somente sync","Sync e async com await","Nada","Apenas HTTP"], answer:1, explanation:"Com await, rejeições de Promise viram exceção capturável."},
+      {id:77, question:"setTimeout 0ms faz:", options:["Executa já","Fila próximo tick","Bloqueia","Erro"], answer:1, explanation:"Empurra a execução para a fila do event loop."},
+      {id:78, question:"Event loop gerencia:", options:["Rede","Execução JS e fila de callbacks","GPU","DOM apenas"], answer:1, explanation:"Modelo single-thread com filas de tarefas/microtarefas."},
+      {id:79, question:"localStorage persiste:", options:["Sessão","Aba atual","Disco do browser","Servidor"], answer:2, explanation:"Chave-valor persistente no navegador."},
+      {id:80, question:"sessionStorage dura:", options:["Até fechar aba","Para sempre","Até limpar cache","Entre domínios"], answer:0, explanation:"Escopo da aba/guia."},
+
+      {id:81, question:"== faz:", options:["Sem coerção","Com coerção de tipo","Sempre false","Sempre true"], answer:1, explanation:"Converte tipos antes de comparar; pode causar surpresas."},
+      {id:82, question:"Imutabilidade superficial:", options:["Object.freeze","Object.lock","Object.hard","freeze(obj,true)"], answer:0, explanation:"freeze impede mudanças no nível superior (shallow)."},
+      {id:83, question:"Propriedade inexistente de obj:", options:["Erro fatal","undefined","null","0"], answer:1, explanation:"Acesso simples gera undefined."},
+      {id:84, question:"Operador nulo-coalescente:", options:["??","||","&&","?:"] , answer:0, explanation:"x ?? y usa y quando x é null ou undefined."},
+      {id:85, question:"Encadeamento opcional:", options:["x.y.z","x?.y?.z","x!y!z","x??y??z"], answer:1, explanation:"Evita erro ao acessar caminhos potencialmente nulos."},
+      {id:86, question:"Converter string→número rápido:", options:["+'10'","String(10)","toFixed()","JSON.parse"], answer:0, explanation:"Operador unário + tenta conversão numérica."},
+      {id:87, question:"Number.isNaN vs isNaN:", options:["Iguais","Number.isNaN é mais estrito","isNaN é mais estrito","Ambos ruins"], answer:1, explanation:"Number.isNaN só true para o NaN real, sem coerção."},
+      {id:88, question:"Array.from serve para:", options:["Clonar objeto","Converter iteráveis/array-like","Compactar","Ordenar"], answer:1, explanation:"Transforma NodeList, strings etc. em array real."},
+      {id:89, question:"new Set([1,1,2]).size:", options:["2","3","1","undefined"], answer:0, explanation:"Set elimina duplicados."},
+      {id:90, question:"Map vs Object:", options:["Iguais","Map aceita chaves de qualquer tipo","Object só números","Map não itera"], answer:1, explanation:"Map mantém ordem e aceita chaves complexas."},
+
+      {id:91, question:"addEventListener {once:true}:", options:["Repete sempre","Executa só 1 vez","Bloqueia evento","Ignora"], answer:1, explanation:"Remove o listener após a primeira execução."},
+      {id:92, question:"Debounce:", options:["Executar muitas vezes","Atrasar até parar de chamar","Executar em lote","Cachear"], answer:1, explanation:"Espera a 'calmaria' para executar uma única vez."},
+      {id:93, question:"Throttle:", options:["Limitar frequência","Desligar função","Repetir sem fim","Executar no fim"], answer:0, explanation:"Garante execução no máximo X vezes por intervalo."},
+      {id:94, question:"CORS trata:", options:["Autenticação","Requisições cross-origin","Banco de dados","CSS"], answer:1, explanation:"Permissões entre origens diferentes (domínios)."},
+      {id:95, question:"Content-Type application/json:", options:["HTML","JSON no corpo","Arquivo","Imagem"], answer:1, explanation:"Informa que o payload é JSON."},
+      {id:96, question:"HTTP 201:", options:["OK","Criado","Sem conteúdo","Não autorizado"], answer:1, explanation:"Recurso criado com sucesso."},
+      {id:97, question:"HTTP 204:", options:["Sem conteúdo","Redirecionado","Erro servidor","Proibido"], answer:0, explanation:"Sucesso sem body na resposta."},
+      {id:98, question:"HTTP 404:", options:["Encontrado","Movido","Não encontrado","Conflito"], answer:2, explanation:"O recurso requisitado não existe."},
+      {id:99, question:"HTTP 409:", options:["Conflito","Proibido","Gateway","Timeout"], answer:0, explanation:"Conflito de estado, concorrência, duplicidade etc."},
+      {id:100, question:"HTTP 500:", options:["Cliente errou","Servidor errou","OK","Criado"], answer:1, explanation:"Erro interno do servidor; exceções não tratadas, falhas gerais."}
+    ];
+
+    // ============== STATE ==============
+    let index = 0, score = 0, locked = false;
+    let pool = [];
+    let player = null;
+    const used = loadUsed();
+    const history = []; // {id, question, options, chosenIndex, correctIndex, correct, explanation}
+
+    // ============== ELS ==============
+    const $ = (sel) => document.querySelector(sel);
+    const $loginView = $("#loginView");
+    const $playShell = $("#playShell");
+    const $profileBox = $("#profileBox");
+    const $avatar = $("#avatar");
+    const $playerName = $("#playerName");
+    const $bestScore = $("#bestScore");
+    const $logoutBtn = $("#logoutBtn");
+    const $nameInput = $("#nameInput");
+    const $loginBtn = $("#loginBtn");
+    const $guestBtn = $("#guestBtn");
+
+    const $qIndex   = $("#qIndex");
+    const $score    = $("#score");
+    const $seen     = $("#seen");
+    const $bar      = $("#bar");
+    const $question = $("#question");
+    const $options  = $("#options");
+    const $feedback = $("#feedback");
+    const $tip      = $("#tip");
+    const $next     = $("#next");
+    const $restart  = $("#restart");
+    const $skip     = $("#skip");
+    const $roundSize= $("#roundSize");
+
+    const $playView    = $("#playView");
+    const $resultsView = $("#resultsView");
+    const $finalScore  = $("#finalScore");
+    const $roundNote   = $("#roundNote");
+    const $gabarito    = $("#gabarito");
+    const $toggleGab   = $("#toggleGabarito");
+    const $backToPlay  = $("#backToPlay");
+    const $downloadCSV = $("#downloadCSV");
+    const $rankTable   = $("#rankTable").querySelector("tbody");
+
+    // ============== LOGIN / PERFIL ==============
+    initAuth();
+
+    function initAuth() {
+      player = loadPlayer();
+      if (player) {
+        showProfile(player);
+        showGame();
+      } else {
+        showLogin();
+      }
+      renderRanking();
+    }
+
+    function showLogin() {
+      $loginView.classList.remove("hidden");
+      $playShell.classList.add("hidden");
+      $profileBox.classList.add("hidden");
+      $nameInput.focus();
+    }
+    function showGame() {
+      $loginView.classList.add("hidden");
+      $playShell.classList.remove("hidden");
+      $profileBox.classList.remove("hidden");
+      $roundSize.textContent = `Rodada: ${GAME_SIZE}`;
+      start();
+    }
+
+    function loadPlayer() {
+      try {
+        const raw = localStorage.getItem(STORAGE_PLAYER);
+        return raw ? JSON.parse(raw) : null;
+      } catch { return null; }
+    }
+    function savePlayer(p) {
+      localStorage.setItem(STORAGE_PLAYER, JSON.stringify(p));
+    }
+    function showProfile(p) {
+      $playerName.textContent = p.name;
+      $avatar.textContent = p.name.trim()[0]?.toUpperCase() || "?";
+      const best = getBestScore(p.name) || 0;
+      $bestScore.textContent = `Melhor: ${best}`;
+    }
+    function logout() {
+      localStorage.removeItem(STORAGE_PLAYER);
+      player = null;
+      showLogin();
+    }
+
+    $loginBtn.addEventListener("click", () => {
+      const name = ($nameInput.value || "").trim();
+      if (!name) { alert("Coloca um nome decente, vai."); return; }
+      player = { name };
+      savePlayer(player);
+      showProfile(player);
+      showGame();
+    });
+    $guestBtn.addEventListener("click", () => {
+      player = { name: "Convidado" };
+      savePlayer(player);
+      showProfile(player);
+      showGame();
+    });
+    $logoutBtn.addEventListener("click", logout);
+
+    // ============== RANKING (localStorage) ==============
+    function loadScores() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SCORES);
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+    function saveScores(list) {
+      localStorage.setItem(STORAGE_SCORES, JSON.stringify(list));
+    }
+    function addScoreEntry(name, points) {
+      const list = loadScores();
+      list.push({ name, points, ts: Date.now() });
+      // mantemos só top 100
+      list.sort((a,b) => b.points - a.points || a.ts - b.ts);
+      saveScores(list.slice(0,100));
+      renderRanking();
+    }
+    function renderRanking() {
+      const list = loadScores()
+        .sort((a,b) => b.points - a.points || a.ts - b.ts)
+        .slice(0,10);
+      $rankTable.innerHTML = list.map((r,i) => {
+        const d = new Date(r.ts);
+        const date = d.toLocaleDateString() + " " + d.toLocaleTimeString();
+        return `<tr><td>${i+1}</td><td>${escapeHtml(r.name)}</td><td>${r.points}</td><td>${date}</td></tr>`;
+      }).join("") || `<tr><td colspan="4" class="muted">Sem registros ainda. Vai lá e faz história.</td></tr>`;
+    }
+    function getBestScore(name) {
+      try {
+        const raw = localStorage.getItem(STORAGE_BEST_PREFIX + name);
+        return raw ? parseInt(raw) : 0;
+      } catch { return 0; }
+    }
+    function setBestScore(name, points) {
+      const best = getBestScore(name);
+      if (points > best) localStorage.setItem(STORAGE_BEST_PREFIX + name, String(points));
+      showProfile(player);
+    }
+
+    // ============== QUIZ CORE ==============
+    function start() {
+      index = 0; score = 0; locked = false;
+      history.length = 0;
+      pool = pickRoundPool(QUESTIONS, used, GAME_SIZE);
+      $("#restart").classList.add("hidden");
+      $("#next").disabled = true; $("#skip").disabled = false;
+      $("#resultsView").classList.add("hidden");
+      $("#playView").classList.remove("hidden");
+      render();
+    }
+
+    function render() {
+      const total = pool.length, q = pool[index];
+      $qIndex.textContent = `Pergunta ${index + 1} de ${total}`;
+      $score.textContent = `Pontos: ${score}`;
+      $seen.textContent  = `Já jogadas: ${used.size}`;
+      $bar.style.width = `${(index / total) * 100}%`;
+      $feedback.textContent = "";
+      $tip.textContent = "Escolha uma alternativa.";
+      $next.disabled = true; locked = false;
+      $question.textContent = q.question;
+      $options.innerHTML = "";
+      q.options.forEach((text, i) => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.textContent = text;
+        btn.addEventListener("click", () => handleAnswer(btn, i));
+        $options.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(button, chosenIndex) {
+      if (locked) return;
+      locked = true;
+      const q = pool[index];
+      const buttons = [...document.querySelectorAll(".option")];
+      buttons.forEach((b, i) => {
+        if (i === q.answer) b.classList.add("correct");
+        if (i === chosenIndex && i !== q.answer) b.classList.add("wrong");
+        b.disabled = true;
+      });
+
+      const correct = chosenIndex === q.answer;
+      const base = q.explanation || "";
+      const moreRight = `<strong>Por que está certo:</strong> ${base} <br><strong>Dica prática:</strong> tente explicar isso em 1 frase.`;
+      const moreWrong = `<strong>Por que errou:</strong> compare sua alternativa com a correta (tipo/valor/semântica).<br><strong>Como pensar:</strong> ${base}<br><strong>Atalho:</strong> teste um exemplo mínimo no console.`;
+
+      if (correct) {
+        score += 10;
+        $feedback.innerHTML = `✔ Boa! Resposta correta.<div class="exp">${moreRight}</div>`;
+      } else {
+        $feedback.innerHTML = `✖ Quase! Resposta correta: <b>${q.options[q.answer]}</b>.<div class="exp">${moreWrong}</div>`;
+      }
+
+      history.push({
+        id: q.id,
+        question: q.question,
+        options: q.options.slice(),
+        chosenIndex,
+        correctIndex: q.answer,
+        correct,
+        explanation: base
+      });
+
+      $score.textContent = `Pontos: ${score}`;
+      $next.disabled = false;
+      $tip.textContent = "Clique em Próxima.";
+      $skip.disabled = true;
+    }
+
+    function nextQuestion() {
+      const q = pool[index];
+      if (!used.has(q.id)) { used.add(q.id); saveUsed(used); }
+      index++;
+      if (index < pool.length) { render(); $skip.disabled = false; }
+      else { endGame(); }
+    }
+
+    function skipQuestion() {
+      if (locked) return;
+      const q = pool[index];
+      pool.push(q);
+      pool.splice(index, 1);
+      render();
+    }
+
+    function endGame() {
+      $bar.style.width = "100%";
+      $playView.classList.add("hidden");
+      $resultsView.classList.remove("hidden");
+      $finalScore.textContent = `Você fez ${score} pontos.`;
+      $roundNote.textContent = "As questões desta rodada foram marcadas como “já jogadas”. Na próxima, entra outro conjunto sem repetir, até esgotar o banco.";
+      renderGabarito();
+      $restart.classList.remove("hidden");
+      $next.disabled = true; $skip.disabled = true;
+
+      // Ranking
+      const name = player?.name || "Convidado";
+      addScoreEntry(name, score);
+      setBestScore(name, score);
+    }
+
+    // ============== GABARITO + CSV ==============
+    function renderGabarito() {
+      const parts = [];
+      history.forEach((h, i) => {
+        const correctText = h.options[h.correctIndex];
+        const chosenText = (h.chosenIndex != null) ? h.options[h.chosenIndex] : "(sem resposta)";
+        const badge = h.correct ? `<span class="badge good">Acertou</span>` : `<span class="badge bad">Errou</span>`;
+        const detail = h.correct
+          ? `<div class="exp"><strong>Por que está certo:</strong> ${h.explanation}<br><strong>Extra:</strong> gere um exemplo seu consolidando o conceito.</div>`
+          : `<div class="exp"><strong>Por que errou:</strong> identifique o tipo de erro (coerção, método errado, semântica).<br><strong>Como pensar:</strong> ${h.explanation}<br><strong>Extra:</strong> reproduza no console e observe o resultado real.</div>`;
+        parts.push(`
+          <div class="answer-item">
+            <div class="qtitle">Q${i+1}. ${escapeHtml(h.question)}</div>
+            <div class="row" style="gap:10px;">
+              ${badge}
+              <span class="badge info">Você marcou: ${escapeHtml(chosenText)}</span>
+              <span class="badge info">Correta: ${escapeHtml(correctText)}</span>
+            </div>
+            ${detail}
+          </div>
+        `);
+      });
+      $gabarito.innerHTML = parts.join("");
+      $gabarito.classList.add("hidden");
+    }
+
+    $toggleGab.addEventListener("click", () => $gabarito.classList.toggle("hidden"));
+    $backToPlay.addEventListener("click", start);
+    $downloadCSV.addEventListener("click", downloadCSV);
+
+    function downloadCSV() {
+      const rows = [
+        ["#","ID","Pergunta","Sua resposta","Correta","Acertou?","Explicação"]
+      ];
+      history.forEach((h, idx) => {
+        rows.push([
+          idx+1,
+          h.id,
+          h.question.replaceAll("\n"," "),
+          (h.chosenIndex!=null ? h.options[h.chosenIndex] : ""),
+          h.options[h.correctIndex],
+          h.correct ? "Sim" : "Não",
+          (h.explanation||"").replaceAll("\n"," ")
+        ]);
+      });
+      const csv = rows.map(r => r.map(cell => `"${String(cell).replaceAll('"','""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "gabarito_quiz.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // ============== HELPERS ==============
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+    function loadUsed() {
+      try {
+        const raw = localStorage.getItem(STORAGE_USED);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return new Set(parsed);
+      } catch { return new Set(); }
+    }
+    function saveUsed(set) {
+      localStorage.setItem(STORAGE_USED, JSON.stringify([...set]));
+    }
+    function pickRoundPool(allQuestions, usedSet, size) {
+      const available = allQuestions.filter(q => !usedSet.has(q.id));
+      if (available.length < size) {
+        const leftover = shuffle([...available]);
+        const needed = size - leftover.length;
+        usedSet.clear(); saveUsed(usedSet);
+        const refillCandidates = allQuestions.filter(q => !leftover.some(l => l.id === q.id));
+        const refill = shuffle(refillCandidates).slice(0, needed);
+        return shuffle([...leftover, ...refill]);
+      }
+      return shuffle(available).slice(0, size);
+    }
+
+    // ============== ATALHOS E CONTROLES ==============
+    $next.addEventListener("click", nextQuestion);
+    $restart.addEventListener("click", start);
+    $skip.addEventListener("click", skipQuestion);
+    document.addEventListener("keydown", (e) => {
+      // Evita Enter avançar quando está na tela de resultados
+      if (e.key === "Enter" && !$resultsView.classList.contains("hidden") ) return;
+      if (e.key === "Enter" && !$next.disabled) $next.click();
+    });
+  </script>
+</body>
+</html>
